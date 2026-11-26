@@ -1,0 +1,50 @@
+name: Import Walmart Sales Analysis
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-walmart-sales-analysis
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out importer workflow
+        uses: actions/checkout@v4
+
+      - name: Download upstream source
+        run: |
+          mkdir upstream
+          curl -L --fail --retry 3 https://codeload.github.com/tanishq-ctrl/Walmart-Analysis/tar.gz/refs/heads/main | tar -xz --strip-components=1 -C upstream
+
+      - name: Add mirror attribution
+        run: |
+          mkdir -p upstream/.github/workflows
+          cp .github/workflows/import-walmart-sales-analysis.yml upstream/.github/workflows/import-walmart-sales-analysis.yml
+          cat >> upstream/README.md <<'EOF'
+
+          ---
+
+          ## Amin4601 portfolio mirror
+
+          This repository contains an imported source snapshot of [Walmart-Analysis](https://github.com/tanishq-ctrl/Walmart-Analysis), originally created and maintained by Tanishq Prabhu (tanishq-ctrl).
+          The upstream MIT License and copyright notice are preserved. This mirror is maintained by Amin4601 and does not claim original authorship of the upstream project.
+          EOF
+
+      - name: Create clean Git history and push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd upstream
+          git init -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import Walmart Sales Analysis with upstream attribution"
+          git remote add destination "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.version=HTTP/1.1 push destination HEAD:main --force
